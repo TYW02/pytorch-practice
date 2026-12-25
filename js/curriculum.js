@@ -499,6 +499,171 @@
           expectedCode: "T = 4\nd_k = 4\nQ = torch.tensor([[[1., 0., 0., 0.], [0., 1., 0., 0.], [1., 1., 0., 0.], [0., 0., 1., 0.]]])\nK = torch.tensor([[[1., 0., 0., 0.], [0., 2., 0., 0.], [1., 1., 0., 0.], [0., 0., 2., 0.]]])\nV = torch.tensor([[[1., 0., 0., 0.], [0., 2., 0., 0.], [0., 0., 3., 0.], [0., 0., 0., 4.]]])\nscores = (Q @ K.transpose(-2, -1)) / math.sqrt(d_k)\nmask = torch.tril(torch.ones(T, T))\nscores = scores.masked_fill(mask == 0, float('-inf'))\nweights = F.softmax(scores, dim=-1)\nout = weights @ V"
         }
       ]
+    },
+    {
+      id: 'ch5_transformer',
+      title: 'ch5_transformer',
+      label: 'Ch 5: Neural Nets & Transformer Block',
+      lessons: [
+        {
+          id: 'ch5_01',
+          filename: '01_embedding_and_linear.py',
+          title: 'Embedding & Linear Layers',
+          isTest: false,
+          targetVar: 'out',
+          checkDtype: false,
+          briefHtml: `
+            <h3>5.1 Embeddings &amp; Linear Projections</h3>
+            <p><code>nn.Embedding(vocab_size, d_model)</code> maps integer token IDs to dense vectors. <code>nn.Linear(in_features, out_features)</code> applies a learned linear transformation <code>xW<sup>T</sup> + b</code>.</p>
+            <div class="brief-syntax">lookup = nn.Embedding(50, 16)\nproj = nn.Linear(16, 32)\ny = proj(lookup(ids))</div>
+            <p><strong>Task:</strong> Embed <code>tokens</code> using a vocab size of <code>10</code> and embedding dim <code>4</code>, then project from <code>4</code> to <code>8</code> features.</p>
+          `,
+          hints: [
+            'Create the embedding layer with nn.Embedding(10, 4).',
+            'Create the projection layer with nn.Linear(4, 8), then pass emb into proj(...).'
+          ],
+          template: [
+            'tokens = torch.tensor([[1, 3, 2]])',
+            'embed = nn.{{b1}}(10, 4)',
+            'proj = nn.{{b2}}(4, 8)',
+            '',
+            'emb = embed(tokens)',
+            'out = {{b3}}(emb)',
+            'print(out.shape)'
+          ].join('\n'),
+          blanks: {
+            b1: { placeholder: 'layer', solution: 'Embedding', width: 110 },
+            b2: { placeholder: 'layer', solution: 'Linear', width: 95 },
+            b3: { placeholder: 'var', solution: 'proj', width: 75 }
+          },
+          expectedCode: 'tokens = torch.tensor([[1, 3, 2]])\nembed = nn.Embedding(10, 4)\nproj = nn.Linear(4, 8)\nemb = embed(tokens)\nout = proj(emb)'
+        },
+        {
+          id: 'ch5_02',
+          filename: '02_activations_and_layernorm.py',
+          title: 'LayerNorm & GELU Activation',
+          isTest: false,
+          targetVar: 'out',
+          checkDtype: false,
+          briefHtml: `
+            <h3>5.2 Normalization &amp; Activations</h3>
+            <p><code>nn.LayerNorm(d_model)</code> normalizes each token vector to zero mean and unit variance across its feature dimension. Non-linear activations like <code>F.gelu(x)</code> or <code>F.relu(x)</code> let networks learn complex functions.</p>
+            <div class="brief-syntax">ln = nn.LayerNorm(16)\ny = F.relu(ln(hidden))</div>
+            <p><strong>Task:</strong> Normalize <code>x</code> (feature size <code>4</code>) with LayerNorm, then apply the <code>GELU</code> activation function.</p>
+          `,
+          hints: [
+            'Initialize norm = nn.LayerNorm(4).',
+            'Apply F.gelu(norm(x)).'
+          ],
+          template: [
+            'x = torch.tensor([[1.0, -2.0, 3.0, 0.5]])',
+            'norm = nn.{{b1}}(4)',
+            'h = norm(x)',
+            'out = {{b2}}(h)',
+            'print(out)'
+          ].join('\n'),
+          blanks: {
+            b1: { placeholder: 'layer', solution: 'LayerNorm', width: 115 },
+            b2: { placeholder: 'F.???', solution: 'F.gelu', width: 95 }
+          },
+          expectedCode: 'x = torch.tensor([[1.0, -2.0, 3.0, 0.5]])\nnorm = nn.LayerNorm(4)\nh = norm(x)\nout = F.gelu(h)'
+        },
+        {
+          id: 'ch5_03',
+          filename: '03_residual_mlp.py',
+          title: 'Pre-Norm Residual MLP',
+          isTest: false,
+          targetVar: 'out',
+          checkDtype: false,
+          briefHtml: `
+            <h3>5.3 Residual Connections &amp; Feed-Forward MLP</h3>
+            <p>Modern Transformers use <strong>Pre-Norm residual connections</strong>: normalize the input first, run the sublayer, and add the original input back so gradients flow cleanly.</p>
+            <div class="brief-syntax">h = z + sublayer(ln(z))</div>
+            <p><strong>Task:</strong> Complete the Pre-Norm MLP block: normalize <code>x</code>, expand with <code>fc1</code>, apply <code>F.gelu</code>, project back with <code>fc2</code>, and add the residual <code>x</code>.</p>
+          `,
+          hints: [
+            'First normalize x with norm(x).',
+            'Pass fc1(...) through F.gelu(...).',
+            'Add the residual x + fc2(...).'
+          ],
+          template: [
+            'x = torch.tensor([[[1.0, 0.5, -1.0, 2.0]]])',
+            'norm = nn.LayerNorm(4)',
+            'fc1 = nn.Linear(4, 16)',
+            'fc2 = nn.Linear(16, 4)',
+            '',
+            'h = fc1({{b1}}(x))',
+            'h = {{b2}}(h)',
+            'out = {{b3}} + fc2(h)',
+            'print(out)'
+          ].join('\n'),
+          blanks: {
+            b1: { placeholder: 'var', solution: 'norm', width: 80 },
+            b2: { placeholder: 'F.???', solution: 'F.gelu', width: 95 },
+            b3: { placeholder: 'residual', solution: 'x', width: 65 }
+          },
+          expectedCode: 'x = torch.tensor([[[1.0, 0.5, -1.0, 2.0]]])\nnorm = nn.LayerNorm(4)\nfc1 = nn.Linear(4, 16)\nfc2 = nn.Linear(16, 4)\nh = fc1(norm(x))\nh = F.gelu(h)\nout = x + fc2(h)'
+        },
+        {
+          id: 'ch5_test',
+          filename: 'test_ch5_transformer_block.py',
+          title: 'Chapter 5 Test: Pre-Norm Transformer Block',
+          isTest: true,
+          targetVar: 'out',
+          checkDtype: false,
+          briefHtml: `
+            <h3>Chapter 5 Test: Pre-Norm Transformer Block</h3>
+            <p><strong>Industry Skill:</strong> Assemble a complete GPT-style Pre-Norm Transformer Decoder Block combining Chapters 1–5:</p>
+            <p>1. Normalize <code>x</code> with <code>norm1</code> and project to <code>Q</code>, <code>K</code>, <code>V</code>.<br>
+            2. Compute causal masked self-attention (scaled dot-product, lower-triangular mask, negative infinity fill, softmax along last axis) and project with <code>o_proj</code>.<br>
+            3. Add the first residual connection back to <code>x</code>.<br>
+            4. Normalize with <code>norm2</code>, run the GELU MLP (<code>fc1</code> → activation → <code>fc2</code>), and add the second residual.</p>
+          `,
+          hints: [
+            'Normalize x with norm1(x) before projecting Q, K, V.',
+            'Attention: K.transpose(-2, -1) / math.sqrt(d_k), torch.tril(torch.ones(T, T)), masked_fill(mask == 0, float(\'-inf\')), F.softmax(scores, dim=-1).',
+            'First residual: x = x + o_proj(weights @ V).',
+            'MLP residual: out = x + fc2(F.gelu(fc1(norm2(x)))).'
+          ],
+          template: [
+            'T = 3',
+            'd_k = 4',
+            'x = torch.tensor([[[1.0, 0.0, -1.0, 0.5], [0.5, 1.0, 0.0, -0.5], [-0.5, 0.5, 1.0, 0.0]]])',
+            'norm1 = nn.LayerNorm(d_k)',
+            'norm2 = nn.LayerNorm(d_k)',
+            'q_proj = nn.Linear(d_k, d_k)',
+            'k_proj = nn.Linear(d_k, d_k)',
+            'v_proj = nn.Linear(d_k, d_k)',
+            'o_proj = nn.Linear(d_k, d_k)',
+            'fc1 = nn.Linear(d_k, 16)',
+            'fc2 = nn.Linear(16, d_k)',
+            '',
+            'h = {{b1}}(x)',
+            'Q = q_proj(h)',
+            'K = k_proj(h)',
+            'V = v_proj(h)',
+            '',
+            'scores = (Q @ K.{{b2}}(-2, -1)) / math.sqrt(d_k)',
+            'mask = torch.{{b3}}(torch.ones(T, T))',
+            'scores = scores.{{b4}}(mask == 0, {{b5}})',
+            'weights = {{b6}}(scores, dim=-1)',
+            'x = x + o_proj(weights @ V)',
+            '',
+            'out = x + fc2({{b7}}(fc1(norm2(x))))',
+            'print(out)'
+          ].join('\n'),
+          blanks: {
+            b1: { placeholder: 'layer', solution: 'norm1', width: 80 },
+            b2: { placeholder: 'method', solution: 'transpose', width: 115 },
+            b3: { placeholder: 'func', solution: 'tril', width: 70 },
+            b4: { placeholder: 'method', solution: 'masked_fill', width: 120 },
+            b5: { placeholder: 'value', solution: "float('-inf')", width: 125 },
+            b6: { placeholder: 'F.???', solution: 'F.softmax', width: 110 },
+            b7: { placeholder: 'F.???', solution: 'F.gelu', width: 95 }
+          },
+          expectedCode: "T = 3\nd_k = 4\nx = torch.tensor([[[1.0, 0.0, -1.0, 0.5], [0.5, 1.0, 0.0, -0.5], [-0.5, 0.5, 1.0, 0.0]]])\nnorm1 = nn.LayerNorm(d_k)\nnorm2 = nn.LayerNorm(d_k)\nq_proj = nn.Linear(d_k, d_k)\nk_proj = nn.Linear(d_k, d_k)\nv_proj = nn.Linear(d_k, d_k)\no_proj = nn.Linear(d_k, d_k)\nfc1 = nn.Linear(d_k, 16)\nfc2 = nn.Linear(16, d_k)\nh = norm1(x)\nQ = q_proj(h)\nK = k_proj(h)\nV = v_proj(h)\nscores = (Q @ K.transpose(-2, -1)) / math.sqrt(d_k)\nmask = torch.tril(torch.ones(T, T))\nscores = scores.masked_fill(mask == 0, float('-inf'))\nweights = F.softmax(scores, dim=-1)\nx = x + o_proj(weights @ V)\nout = x + fc2(F.gelu(fc1(norm2(x))))"
+        }
+      ]
     }
   ];
 

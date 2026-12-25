@@ -33,4 +33,9 @@ Open `index.html` directly in any modern browser (no build step or backend requi
 4. **Chapter 4: Masked Attention (`ch4_attention`)**
    - `01_causal_mask_tril.py` — Lower-triangular causal masks with `torch.tril`
    - `02_scaled_qk_scores.py` — Scaled `Q @ K.transpose(-2, -1) / math.sqrt(d_k)`
-   - `test_ch4_causal_attention.py` — **Final Test:** End-to-end Causal Masked Self-Attention
+   - `test_ch4_causal_attention.py` — **Chapter 4 Test:** End-to-end Causal Masked Self-Attention
+5. **Chapter 5: Neural Nets & Transformer Block (`ch5_transformer`)**
+   - `01_embedding_and_linear.py` — Token embeddings (`nn.Embedding`) and linear projections (`nn.Linear`)
+   - `02_activations_and_layernorm.py` — `nn.LayerNorm` and `F.gelu` / `F.relu` activations
+   - `03_residual_mlp.py` — Pre-Norm residual connections and Feed-Forward MLP
+   - `test_ch5_transformer_block.py` — **Final Test:** Complete Pre-Norm Transformer Decoder Block

@@ -61,7 +61,7 @@
 
   // Syntax highlight a single line (without blanks)
   function highlightPythonSegment(text) {
-    const tokenRegex = /(#.*$)|('[^']*'|"[^"]*")|\b(torch|F|math|float|int|print|True|False|None|dtype|dim|keepdim)\b|\b(tensor|zeros|ones|full|arange|tril|triu|view|reshape|unsqueeze|squeeze|transpose|permute|mean|sum|softmax|masked_fill|sqrt|matmul)\b|\b(\d+(?:\.\d+)?)\b/gm;
+    const tokenRegex = /(#.*$)|('[^']*'|"[^"]*")|\b(torch|nn|F|math|float|int|print|True|False|None|dtype|dim|keepdim)\b|\b(tensor|zeros|ones|full|arange|tril|triu|view|reshape|unsqueeze|squeeze|transpose|permute|mean|sum|softmax|masked_fill|sqrt|matmul|Linear|LayerNorm|Embedding|ReLU|GELU|relu|gelu)\b|\b(\d+(?:\.\d+)?)\b/gm;
     let out = '';
     let lastIndex = 0;
     let m;

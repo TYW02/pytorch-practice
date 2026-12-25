@@ -1147,18 +1147,133 @@
     return parseProgram();
   }
 
-  function createBaseEnv(stdout) {
-    const F = {
-      softmax(t, kwargs = {}) {
-        const dim = typeof kwargs === 'number' ? kwargs : kwargs.dim;
-        return t.softmax(dim);
+  function geluScalar(x) {
+    return 0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x * x * x)));
+  }
+
+  const F = {
+    softmax(t, kwargs = {}) {
+      const dim = typeof kwargs === 'number' ? kwargs : kwargs.dim;
+      return t.softmax(dim);
+    },
+    relu(t) {
+      if (!(t instanceof Tensor)) throw new TorchError('TypeError', 'relu() expects a Tensor');
+      return new Tensor(t.data.map((v) => (v > 0 ? v : 0)), [...t.shape], DTYPE_FLOAT32);
+    },
+    gelu(t) {
+      if (!(t instanceof Tensor)) throw new TorchError('TypeError', 'gelu() expects a Tensor');
+      return new Tensor(t.data.map((v) => geluScalar(v)), [...t.shape], DTYPE_FLOAT32);
+    }
+  };
+
+  const nn = {
+    Linear(inFeatures, outFeatures, kwargs = {}) {
+      const useBias = kwargs.bias !== undefined ? kwargs.bias : true;
+      const wData = new Array(outFeatures * inFeatures);
+      for (let r = 0; r < outFeatures; r++) {
+        for (let c = 0; c < inFeatures; c++) {
+          wData[r * inFeatures + c] = Number((Math.sin((r * inFeatures + c + 1) * 0.7) * 0.5).toFixed(4));
+        }
       }
-    };
+      const weight = new Tensor(wData, [outFeatures, inFeatures], DTYPE_FLOAT32);
+      const bias = useBias ? new Tensor(new Array(outFeatures).fill(0.1), [outFeatures], DTYPE_FLOAT32) : null;
+
+      const layer = function (x) {
+        if (!(x instanceof Tensor)) throw new TorchError('TypeError', 'Linear expects a Tensor input');
+        if (x.shape[x.ndim - 1] !== inFeatures) {
+          throw new TorchError('RuntimeError', `mat1 and mat2 shapes cannot be multiplied (${x.shape.join('x')} and ${inFeatures}x${outFeatures})`);
+        }
+        let out = torch.matmul(x, weight.T);
+        if (bias) out = elementwiseOp(out, bias, (a, b) => a + b, DTYPE_FLOAT32);
+        return out;
+      };
+      layer.weight = weight;
+      layer.bias = bias;
+      return layer;
+    },
+
+    LayerNorm(normalizedShape, kwargs = {}) {
+      const eps = kwargs.eps !== undefined ? kwargs.eps : 1e-5;
+      const normDim = Array.isArray(normalizedShape) ? normalizedShape[normalizedShape.length - 1] : normalizedShape;
+      const weight = new Tensor(new Array(normDim).fill(1), [normDim], DTYPE_FLOAT32);
+      const bias = new Tensor(new Array(normDim).fill(0), [normDim], DTYPE_FLOAT32);
+
+      const layer = function (x) {
+        if (!(x instanceof Tensor)) throw new TorchError('TypeError', 'LayerNorm expects a Tensor input');
+        const D = x.shape[x.ndim - 1];
+        if (D !== normDim) {
+          throw new TorchError('RuntimeError', `Given normalized_shape=[${normDim}], expected input with shape [*, ${normDim}], but got input of size [${x.shape.join(', ')}]`);
+        }
+        const src = x.dtype === DTYPE_FLOAT32 ? x : x.float();
+        const out = new Array(src.numel());
+        for (let base = 0; base < src.numel(); base += D) {
+          let sum = 0;
+          for (let i = 0; i < D; i++) sum += src.data[base + i];
+          const mean = sum / D;
+          let varSum = 0;
+          for (let i = 0; i < D; i++) {
+            const diff = src.data[base + i] - mean;
+            varSum += diff * diff;
+          }
+          const invStd = 1 / Math.sqrt(varSum / D + eps);
+          for (let i = 0; i < D; i++) {
+            out[base + i] = ((src.data[base + i] - mean) * invStd) * weight.data[i] + bias.data[i];
+          }
+        }
+        return new Tensor(out, [...src.shape], DTYPE_FLOAT32);
+      };
+      layer.weight = weight;
+      layer.bias = bias;
+      return layer;
+    },
+
+    Embedding(numEmbeddings, embeddingDim) {
+      const wData = new Array(numEmbeddings * embeddingDim);
+      for (let r = 0; r < numEmbeddings; r++) {
+        for (let c = 0; c < embeddingDim; c++) {
+          wData[r * embeddingDim + c] = Number((Math.sin((r * embeddingDim + c + 1) * 0.9) * 0.5).toFixed(4));
+        }
+      }
+      const weight = new Tensor(wData, [numEmbeddings, embeddingDim], DTYPE_FLOAT32);
+
+      const layer = function (indices) {
+        if (!(indices instanceof Tensor)) throw new TorchError('TypeError', 'Embedding expects a Tensor of indices');
+        const outShape = [...indices.shape, embeddingDim];
+        const outData = new Array(indices.numel() * embeddingDim);
+        for (let i = 0; i < indices.numel(); i++) {
+          const idx = Math.trunc(indices.data[i]);
+          if (idx < 0 || idx >= numEmbeddings) {
+            throw new TorchError('IndexError', `index out of range in self: ${idx} not in [0, ${numEmbeddings})`);
+          }
+          for (let c = 0; c < embeddingDim; c++) {
+            outData[i * embeddingDim + c] = weight.data[idx * embeddingDim + c];
+          }
+        }
+        return new Tensor(outData, outShape, DTYPE_FLOAT32);
+      };
+      layer.weight = weight;
+      return layer;
+    },
+
+    ReLU() {
+      return (x) => F.relu(x);
+    },
+
+    GELU() {
+      return (x) => F.gelu(x);
+    }
+  };
+
+  torch.nn = nn;
+  torch.relu = F.relu;
+
+  function createBaseEnv(stdout) {
     const math = {
       sqrt: (x) => Math.sqrt(x)
     };
     return {
       torch,
+      nn,
       F,
       math,
       float: (v) => {
